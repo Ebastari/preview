@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Buletin Reklamasi — Swipe Gallery</title>
+  <meta name="description" content="Buletin Reklamasi — swipeable gallery. Klik preview di WhatsApp untuk lihat cover, buka link untuk baca seluruh halaman." />
+
+  <!-- Open Graph (ganti COVER_URL dengan URL cover yang ingin muncul di preview WhatsApp) -->
+  <meta property="og:title" content="Buletin Reklamasi — Reklamasi yang Bernapas" />
+  <meta property="og:description" content="Analisis stok karbon berbasis citra Sentinel & Python. Klik untuk membaca majalah secara swipe." />
+  <meta property="og:image" content="COVER_URL" />
+  <meta property="og:type" content="article" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <style>
+    :root{--bg1:#b9f0e0;--bg2:#8fd1ff;--accent:#0b76d1}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{background:linear-gradient(180deg,var(--bg1),var(--bg2));display:flex;flex-direction:column;align-items:center}
+
+    header{width:100%;max-width:1100px;padding:18px 20px;box-sizing:border-box}
+    header .title{font-size:20px;font-weight:700;color:#033;}
+    header .subtitle{font-size:13px;color:#024}
+
+    /* Gallery viewport */
+    .gallery-wrap{width:100%;max-width:1080px;flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 10px 40px;box-sizing:border-box}
+
+    .viewport{
+      width:100%;height:calc(100vh - 220px); /* responsive height */
+      overflow-x:auto;display:flex; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; border-radius:8px; background:transparent; align-items:center;
+    }
+    .slide{flex:0 0 100%;height:100%;display:flex;justify-content:center;align-items:flex-start;scroll-snap-align:center;padding:18px;box-sizing:border-box}
+    .slide img{max-width:100%;height:auto;border-radius:6px;box-shadow:0 8px 24px rgba(3,10,20,0.12)}
+
+    /* thumbnails */
+    .thumbs{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+    .thumb{width:120px;height:160px;overflow:hidden;border-radius:6px;flex:0 0 auto;cursor:pointer;border:3px solid transparent}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .thumb.active{border-color:var(--accent)}
+
+    /* controls */
+    .controls{display:flex;gap:8px;justify-content:center;margin-top:6px}
+    .btn{background:#fff;border:0;padding:8px 12px;border-radius:6px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+
+    /* responsive */
+    @media (max-width:600px){
+      .viewport{height:calc(100vh - 160px)}
+      .thumb{width:80px;height:110px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">Buletin Reklamasi — "Reklamasi yang Bernapas"</div>
+    <div class="subtitle">Klik preview di WhatsApp untuk menampilkan cover. Buka link untuk membaca swipable gallery.</div>
+  </header>
+
+  <main class="gallery-wrap">
+    <!-- Viewport: horizontal scroll-snap container -->
+    <div id="viewport" class="viewport" aria-label="Gallery">
+      <!-- Tambahkan <div class="slide"><img src="..." alt="..." /></div> untuk setiap halaman -->
+
+      <!-- Contoh slide: ganti URL dengan URL gambar halamanmu -->
+      <div class="slide"><img data-src="IMAGE_URL_1" alt="Cover" loading="lazy" /></div>
+      <div class="slide"><img data-src="IMAGE_URL_2" alt="Latar Belakang" loading="lazy" /></div>
+      <div class="slide"><img data-src="IMAGE_URL_3" alt="Metode" loading="lazy" /></div>
+      <div class="slide"><img data-src="IMAGE_URL_4" alt="Hasil 1" loading="lazy" /></div>
+      <div class="slide"><img data-src="IMAGE_URL_5" alt="Hasil 2" loading="lazy" /></div>
+      <div class="slide"><img data-src="IMAGE_URL_6" alt="Kesimpulan" loading="lazy" /></div>
+
+    </div>
+
+    <!-- Thumbnails -->
+    <div id="thumbs" class="thumbs" aria-hidden="false"></div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button id="prev" class="btn">◀ Sebelumnya</button>
+      <button id="next" class="btn">Selanjutnya ▶</button>
+      <button id="openFull" class="btn">Buka Semua (Gallery)</button>
+    </div>
+  </main>
+
+  <script>
+    // --- Setup: auto-generate thumbnails from slides ---
+    const viewport = document.getElementById('viewport');
+    const thumbs = document.getElementById('thumbs');
+    const slides = Array.from(viewport.querySelectorAll('.slide'));
+
+    // convert data-src -> src lazily when needed
+    function ensureImg(img){ if(!img.src){ img.src = img.dataset.src; }}
+
+    slides.forEach((s, i) => {
+      const img = s.querySelector('img');
+      // create thumbnail
+      const t = document.createElement('div'); t.className='thumb';
+      const timg = document.createElement('img'); timg.alt = img.alt || ('Slide '+(i+1));
+      timg.src = img.dataset.src; // preload thumb (small) - user can host thumb versions if desired
+      t.appendChild(timg);
+      t.addEventListener('click', ()=> scrollToIndex(i));
+      thumbs.appendChild(t);
+    });
+
+    // Set first active
+    const thumbNodes = Array.from(thumbs.children);
+    function setActive(index){
+      thumbNodes.forEach((tn, i)=> tn.classList.toggle('active', i===index));
+    }
+
+    // Scroll to slide index
+    function scrollToIndex(i){
+      const s = slides[i];
+      if(!s) return; ensureImg(s.querySelector('img'));
+      s.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+      history.replaceState(null,'', '#slide-'+(i+1));
+      setActive(i);
+    }
+
+    // Prev/Next buttons
+    document.getElementById('prev').addEventListener('click', ()=>{
+      const idx = Math.round(viewport.scrollLeft / viewport.clientWidth);
+      scrollToIndex(Math.max(0, idx-1));
+    });
+    document.getElementById('next').addEventListener('click', ()=>{
+      const idx = Math.round(viewport.scrollLeft / viewport.clientWidth);
+      scrollToIndex(Math.min(slides.length-1, idx+1));
+    });
+
+    // Update active on scroll end
+    let isScrolling; viewport.addEventListener('scroll', ()=>{
+      window.clearTimeout(isScrolling);
+      isScrolling = setTimeout(()=>{
+        const idx = Math.round(viewport.scrollLeft / viewport.clientWidth);
+        setActive(idx);
+        // lazy load current + neighbors
+        [idx-1, idx, idx+1].forEach(i=>{ if(slides[i]) ensureImg(slides[i].querySelector('img')) });
+      }, 80);
+    });
+
+    // Keyboard nav
+    window.addEventListener('keydown', (e)=>{
+      if(e.key==='ArrowLeft') document.getElementById('prev').click();
+      if(e.key==='ArrowRight') document.getElementById('next').click();
+    });
+
+    // Open gallery in browser native image viewer (opens current slide image)
+    document.getElementById('openFull').addEventListener('click', ()=>{
+      const idx = Math.round(viewport.scrollLeft / viewport.clientWidth);
+      const img = slides[idx].querySelector('img'); ensureImg(img);
+      window.open(img.src, '_blank');
+    });
+
+    // On load: go to hash if present
+    window.addEventListener('load', ()=>{
+      // lazy load first two slides
+      ensureImg(slides[0].querySelector('img'));
+      if(slides[1]) ensureImg(slides[1].querySelector('img'));
+
+      const m = location.hash.match(/slide-(\d+)/);
+      if(m){ const i = parseInt(m[1],10)-1; if(!isNaN(i)) scrollToIndex(i); }
+      else setActive(0);
+    });
+
+    // Tips: replace placeholders IMAGE_URL_X and COVER_URL in head with real public URLs
+  </script>
+
+  <footer style="width:100%;max-width:1100px;padding:12px 20px 36px;box-sizing:border-box;text-align:center;font-size:13px;color:#012">
+    Dibuat oleh Montana AI — Buletin Reklamasi. Untuk menampilkan preview di WhatsApp, pastikan OG image (meta property="og:image") menunjuk ke URL cover yang dapat diakses publik.
+  </footer>
+</body>
+</html>
